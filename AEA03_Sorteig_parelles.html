@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sorteig de parelles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: eina d'aula ràpida, sense distraccions.
+   IDEA: el bombo d'un sorteig: noms que es barregen i cauen en grups.
+   PICTURE: la llista d'assistència com a fitxes grans i, després, els grups numerats.
+   COLOUR and TYPE: groc #E6FF00 i negre, com el Site AEA03; Archivo condensada 900.
+   LAYOUT: una columna al mòbil; dues columnes (llista | grups) a l'escriptori. */
+:root{color-scheme:light dark;--y:#E6FF00;--k:#0b0b0b;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f3f3ee);--card:light-dark(#f2f2ec,#171717);--mut:light-dark(#55554f,#b4b4ac)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-stretch:68%;font-weight:900;line-height:1;margin:0}
+h1{font-size:clamp(40px,10vw,64px)}h2{font-size:30px;margin-bottom:10px}
+button,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px;box-shadow:0 0 0 6px var(--k)}
+.top{background:var(--y);color:var(--k);padding:max(18px,env(safe-area-inset-top)) max(5vw,16px) 18px}
+.top p{margin:6px 0 0;font-weight:700}
+.status{background:var(--k);color:var(--y);padding:8px max(5vw,16px);font-weight:700;display:none}.status.on{display:block}
+main{max-width:1100px;margin:0 auto;padding:18px max(5vw,16px) 40px;display:grid;gap:24px}
+@media(min-width:880px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.between{justify-content:space-between}
+.btn{min-height:46px;padding:8px 16px;border-radius:8px;border:2px solid var(--ink);background:var(--bg);font-weight:800;cursor:pointer}
+.btn.y{background:var(--y);color:var(--k);border-color:var(--k)}
+.btn.k{background:var(--ink);color:var(--bg)}
+.btn.big{font-size:22px;min-height:62px;width:100%;font-stretch:75%;font-weight:900}
+.btn:disabled{opacity:.4;cursor:default}
+.count{font-weight:800}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:12px 0}
+.chip{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);font-weight:700;text-align:left;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--k);color:var(--y);border-color:var(--k)}
+.chip[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.chip .dot{flex:none;width:18px;height:18px;border-radius:4px;border:2px solid currentColor}
+.chip[aria-pressed=true] .dot{background:var(--y)}
+textarea{width:100%;min-height:220px;font-size:16px;padding:12px;border:2px solid var(--ink);border-radius:8px;background:var(--bg)}
+.mut{color:var(--mut);font-size:14px}
+.groups{display:grid;gap:10px;margin-top:12px}
+@media(min-width:520px){.groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.g{background:var(--y);color:var(--k);border-radius:12px;padding:14px 16px}
+.g.trio{background:var(--k);color:var(--y);border:3px solid var(--y)}
+.g .n{font-stretch:62%;font-weight:900;font-size:16px;display:flex;justify-content:space-between}
+.g ul{list-style:none;padding:0;margin:6px 0 0}.g li{font-weight:800;font-size:22px;font-stretch:80%;line-height:1.2}
+.empty{border:2px dashed var(--mut);border-radius:12px;padding:24px;color:var(--mut);text-align:center}
+.hist li{margin:4px 0}
+details summary{cursor:pointer;font-weight:700;min-height:36px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--k);color:var(--y);padding:12px 18px;border-radius:10px;font-weight:700;display:none;max-width:90vw}.toast.on{display:block}
+@media(prefers-reduced-motion:no-preference){.g{animation:drop .35s ease both}@keyframes drop{from{transform:translateY(-10px) scale(.97);opacity:0}}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Sorteig de parelles</h1><p>AEA03 · Marca qui és a classe i sorteja. Si queda algú sol, es forma un grup de tres.</p></header>
+<div class="status" id="status" role="status"></div>
+<main>
+  <section>
+    <div class="row between"><h2>Assistència</h2><span class="count" id="count"></span></div>
+    <div id="listView">
+      <div class="row"><button class="btn s" id="allOn">Tots presents</button><button class="btn" id="allOff">Cap</button><button class="btn" id="edit">Edita la llista</button></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div id="editView" hidden>
+      <p class="mut">Enganxa la llista de l’alumnat, un nom per línia. Es desa per a les properes classes.</p>
+      <textarea id="names" aria-label="Llista de noms" placeholder="Un nom per línia"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn y" id="saveList">Desa la llista</button><button class="btn" id="cancel">Cancel·la</button></div>
+    </div>
+  </section>
+  <section>
+    <button class="btn big y" id="draw">Fes el sorteig</button>
+    <div id="result"><div class="empty" style="margin-top:12px">Els grups apareixeran aquí.</div></div>
+    <div class="row" id="actions" style="margin-top:12px" hidden><button class="btn k" id="save">Desa aquests grups</button><button class="btn" id="copy">Copia</button><button class="btn" id="clear">Neteja i comença de nou</button></div>
+    <details style="margin-top:20px"><summary>Sortejos desats</summary><ul class="hist" id="hist"></ul></details>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db=null,names=[],present=new Set(),groups=null,draws=[];
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
+function status(m){const s=$('#status');s.textContent=m;s.classList.toggle('on',!!m)}
+function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeGroups(list){
+  const s=shuffle(list),g=[];
+  for(let i=0;i+1<s.length;i+=2)g.push([s[i],s[i+1]]);
+  if(s.length%2===1){if(g.length)g[rnd(g.length)].push(s[s.length-1]);else g.push([s[0]])}
+  return g;
+}
+function renderList(){
+  $('#chips').innerHTML=names.length?names.map((n,i)=>`<button class="chip" data-i="${i}" aria-pressed="${present.has(n)}"><span class="dot"></span>${esc(n)}</button>`).join(''):'<div class="empty">Encara no hi ha cap llista. Toca «Edita la llista» i enganxa els noms.</div>';
+  $('#count').textContent=`${present.size} de ${names.length} presents`;
+  $('#draw').disabled=present.size<2;
+}
+function renderGroups(){
+  if(!groups){$('#result').innerHTML='<div class="empty" style="margin-top:12px">Els grups apareixeran aquí.</div>';$('#actions').hidden=true;return}
+  $('#result').innerHTML=`<div class="groups">${groups.map((g,i)=>`<article class="g ${g.length===3?'trio':''}" style="animation-delay:${i*60}ms"><div class="n"><span>GRUP ${i+1}</span><span>${g.length===3?'Grup de tres':''}</span></div><ul>${g.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></article>`).join('')}</div>`;
+  $('#actions').hidden=false;$('#draw').textContent='Torna a sortejar';
+}
+function renderHist(){
+  $('#hist').innerHTML=draws.length?draws.map(d=>`<li><b>${esc(new Date(d.ts).toLocaleString('ca-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</b>: ${d.grups.map((g,i)=>`G${i+1} ${esc(g.join(' + '))}`).join(' · ')}</li>`).join(''):'<li class="mut">Cap sorteig desat.</li>';
+}
+const asText=()=>groups.map((g,i)=>`Grup ${i+1}: ${g.join(', ')}`).join('\n');
+document.addEventListener('click',async e=>{
+  const c=e.target.closest('.chip');if(c){const n=names[+c.dataset.i];present.has(n)?present.delete(n):present.add(n);renderList();return}
+  const id=e.target.closest('button')?.id;
+  if(id==='allOn'){present=new Set(names);renderList()}
+  if(id==='allOff'){present=new Set();renderList()}
+  if(id==='edit'){$('#names').value=names.join('\n');$('#listView').hidden=true;$('#editView').hidden=false;$('#names').focus()}
+  if(id==='cancel'){$('#listView').hidden=false;$('#editView').hidden=true}
+  if(id==='saveList'){
+    const seen=new Set(),list=$('#names').value.split('\n').map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()));
+    names=list;present=new Set(list);$('#listView').hidden=false;$('#editView').hidden=true;renderList();
+    if(db){try{await db.doc('config/llista').set({noms:list,actualitzat:Date.now()});toast('Llista desada')}catch(err){toast('No s’ha pogut desar la llista')}}
+  }
+  if(id==='clear'){if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Toca de nou per netejar';setTimeout(()=>{e.target.dataset.sure='';e.target.textContent='Neteja i comença de nou'},4000);return}
+    groups=null;present=new Set(names);$('#draw').textContent='Fes el sorteig';renderGroups();renderList();scrollTo({top:0,behavior:'smooth'});toast('Sorteig netejat: tothom torna a estar present')}
+  if(id==='draw'){groups=makeGroups(names.filter(n=>present.has(n)));renderGroups()}
+  if(id==='copy'&&groups){navigator.clipboard.writeText(asText()).then(()=>toast('Grups copiats'),()=>toast('No s’ha pogut copiar'))}
+  if(id==='save'&&groups&&db){try{await db.collection('sortejos').add({ts:Date.now(),grups:groups.map(g=>({noms:g})),presents:present.size});toast('Grups desats')}catch(err){toast('No s’ha pogut desar')}}
+});
+renderList();
+(()=>{
+  const K='aea03-sorteig';
+  let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  names=st.noms||[];present=new Set(names);draws=st.sortejos||[];renderList();renderHist();
+  db={doc:()=>({set:async d=>{st.noms=d.noms;try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}}),
+      collection:()=>({add:async d=>{st.sortejos=[{ts:d.ts,grups:d.grups.map(g=>g.noms)},...(st.sortejos||[])].slice(0,20);draws=st.sortejos;renderHist();try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}})};
+})();
+}
+</script>
+</body>
+</html>
